@@ -1,0 +1,53 @@
+# 全局 permissive (移植期临时策略: 联芯平台 HAL 无 sepolicy 规则,
+# enforcing 会拒绝全部服务 execve; 功能验证后再补写正式规则)
+permissive adbd;
+permissive bluetooth;
+permissive bluetoothd;
+permissive clatd;
+permissive dbusd;
+permissive debuggerd;
+permissive dhcp;
+permissive dnsmasq;
+permissive drmserver;
+permissive gpsd;
+permissive hci_attach;
+permissive healthd;
+permissive hostapd;
+permissive init;
+permissive init_shell;
+permissive installd;
+permissive isolated_app;
+permissive kernel;
+permissive keystore;
+permissive media_app;
+permissive mediaserver;
+permissive mtp;
+permissive netd;
+permissive nfc;
+permissive ping;
+permissive platform_app;
+permissive ppp;
+permissive qemud;
+permissive racoon;
+permissive radio;
+permissive recovery;
+permissive rild;
+permissive runas;
+permissive sdcardd;
+permissive shared_app;
+permissive shell;
+permissive su;
+permissive surfaceflinger;
+permissive system;
+permissive tee;
+permissive ueventd;
+permissive untrusted_app;
+permissive vold;
+permissive watchdogd;
+permissive zygote;
+
+# lte26007: init 的 exec 子进程 (set-serial.sh) 从 /amt 注入产线 SN。
+# 设备 policy 中 init 域的 permissive 未覆盖 property_service 类时,
+# 显式允许其设置 default_prop (ro.serialno / debug.*) 与 system_prop (persist.sys.*)。
+allow init default_prop:property_service set;
+allow init system_prop:property_service set;

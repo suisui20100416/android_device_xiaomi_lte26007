@@ -1,0 +1,24 @@
+# recovery.fstab (CWM)
+# 注意: 分区布局为联芯 kernel + ramdisk 分离式 (无统一 boot 分区)
+# boot 对应 ramdisk 分区, 内核在独立 kernel 分区
+
+/dev/block/platform/comip-mmc.1/by-name/system    /system    ext4    ro,barrier=1      wait
+/dev/block/platform/comip-mmc.1/by-name/cache      /cache     ext4    rw,noatime,nosuid,nodev,discard,barrier=1,data=ordered    wait,check
+/dev/block/platform/comip-mmc.1/by-name/userdata   /data      ext4    rw,noatime,nosuid,nodev,discard,barrier=1,data=ordered,noauto_da_alloc    wait,check,encryptable=footer,length=-16384
+
+/dev/block/platform/comip-mmc.1/by-name/kernel             /kernel           emmc    defaults    defaults
+/dev/block/platform/comip-mmc.1/by-name/ramdisk             /boot             emmc    defaults    defaults
+/dev/block/platform/comip-mmc.1/by-name/ramdisk_recovery   /recovery         emmc    defaults    defaults
+/dev/block/platform/comip-mmc.1/by-name/ramdisk_amt1       /ramdisk_amt1     emmc    defaults    defaults
+/dev/block/platform/comip-mmc.1/by-name/ramdisk_amt3       /ramdisk_amt3     emmc    defaults    defaults
+/dev/block/platform/comip-mmc.1/by-name/kernel_recovery    /kernel_recovery  emmc    defaults    defaults
+/dev/block/platform/comip-mmc.1/by-name/logo               /logo             emmc    defaults    defaults
+/dev/block/platform/comip-mmc.1/by-name/misc              /misc             emmc    defaults    defaults
+/dev/block/platform/comip-mmc.1/by-name/fota              /fota             emmc    defaults    defaults
+/dev/block/platform/comip-mmc.1/by-name/modemarm           /modemarm         emmc    defaults    defaults
+/dev/block/platform/comip-mmc.1/by-name/modemdsp           /modemdsp         emmc    defaults    defaults
+/dev/block/mmcblk0boot0                                   /uboot            emmc    defaults    defaults
+/dev/block/platform/comip-mmc.1/by-name/lcboot             /lcboot           emmc    defaults    defaults
+
+/dev/block/mmcblk1p1   /external_sd    vfat    defaults    defaults
+/dev/null              /sdcard         datamedia   defaults    defaults

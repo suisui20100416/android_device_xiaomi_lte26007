@@ -1,0 +1,28 @@
+# lte26007 recovery 专用初始化
+# 由 build/core/Makefile 从 device 树 recovery/root/ 打进 recovery ramdisk,
+# bootable/recovery/etc/init.rc 顶部 import /init.recovery.${ro.hardware}.rc
+# (ro.hardware = leadcoreinnopower) 加载本文件。
+
+on fs
+    # 产线 amt 分区: rec 下 adbd / set-serial-recovery.sh 需要读 /amt/sn.txt
+    mkdir /amt 0770 system system
+    mount ext4 /dev/block/platform/comip-mmc.1/by-name/amt /amt wait rw
+    # 默认挂载 data: CWM 启动时不会自动挂载 /data, 首次进 rec 需要可读写
+    mkdir /data
+    mount ext4 /dev/block/platform/comip-mmc.1/by-name/userdata /data wait rw
+
+on boot
+    # rec 下 USB 序列号: init.rc 的 on fs 写 iSerial 时 ro.serialno 尚为空
+    # (adbd 未启动)。本文件的 on boot 先于 init.rc 的 on boot
+    # (class_start default -> setup_adbd -> USB enable) 执行, 在 enable 前
+    # 用脚本把 /amt/sn.txt 的真实 SN 写入 iSerial。
+    # ro.serialno 本身由 adbd 的 set_serial_from_amt 在启动时设置。
+    exec /sbin/sh /sbin/set-serial-recovery.sh
+
+# CWM 的 setup_adbd() 会先挂载 /data 复制 adb_keys, 随后主动卸载 /data
+# (preserve_data_media(0); ensure_path_unmounted("/data")), 以准备 datamedia
+# /sdcard, 会把 on fs 的挂载卸掉。它在卸载之后才设置 service.adb.root=1,
+# 因此在该属性触发器里重新挂载, 实现 "rec 默认挂载 data"。
+# (本文件在 init.rc 顶部 import, 该 on property 动作先于 init.rc 的同名动作执行)
+on property:service.adb.root=1
+    mount ext4 /dev/block/platform/comip-mmc.1/by-name/userdata /data wait rw

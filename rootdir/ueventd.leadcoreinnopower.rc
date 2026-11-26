@@ -1,0 +1,71 @@
+# ueventd.leadcoreinnopower.rc - 设备节点权限
+# 来源: 官方 ramdisk (Android 4.4.4)
+
+# GPU
+/dev/mali0                0666   system     system
+/dev/ump                  0666   system     system
+/dev/ion                  0666   root       root
+/dev/graphics/fb0         0660   system     graphics
+/dev/graphics/galcore     0666   system     graphics
+/dev/graphics/galcore_smmu 0666  system     graphics
+
+# CPU 调频
+/sys/devices/system/cpu/cpu0    cpufreq/scaling_available_frequencies     0664    system  system
+/sys/devices/system/cpu/cpu0    cpufreq/scaling_max_freq                  0664    system  system
+/sys/devices/system/cpu/cpu0    cpufreq/scaling_min_freq                  0664    system  system
+/sys/devices/system/cpu/cpu0    cpufreq/scaling_setspeed                  0664    system  system
+/sys/devices/system/cpu/cpu0    cpufreq/scaling_governor                  0664    system  system
+/sys/devices/system/cpu/cpu0    cpufreq/cpuinfo_max_freq                  0664    system  system
+/sys/devices/system/cpu/cpu0    cpufreq/cpuinfo_min_freq                  0664    system  system
+/sys/devices/system/cpu/cpu0    cpufreq/cpuinfo_cur_freq                  0664    system  system
+/sys/devices/system/cpu/cpu0    cpufreq/interactive/timer_rate             0664    system  system
+/sys/devices/system/cpu/cpu0    cpufreq/interactive/timer_slack            0664    system  system
+/sys/devices/system/cpu/cpu0    cpufreq/interactive/min_sample_time         0664    system  system
+/sys/devices/system/cpu/cpu0    cpufreq/interactive/hispeed_freq           0664    system  system
+/sys/devices/system/cpu/cpu0    cpufreq/interactive/go_hispeed_load         0664    system  system
+/sys/devices/system/cpu/cpu0    cpufreq/interactive/above_hispeed_delay    0664    system  system
+/sys/devices/system/cpu/cpu0    cpufreq/interactive/target_loads          0664    system  system
+/sys/devices/system/cpu/cpu0    cpufreq/interactive/boost                  0664    system  system
+/sys/devices/system/cpu/cpu0    cpufreq/interactive/boostpulse            0220    system  system
+/sys/devices/system/cpu/cpu0    cpufreq/interactive/boostpulse_duration    0664    system  system
+/sys/devices/system/cpu/cpu0    cpufreq/interactive/io_is_busy             0664    system  system
+
+# 热插拔
+/sys/devices/platform/comip-hotplug    hotplug/cpus_max                   0660    system  system
+/sys/devices/platform/comip-hotplug    hotplug/cpus_min                   0660    system  system
+/sys/devices/platform/comip-hotplug    hotplug/boost                      0660    system  system
+/sys/devices/platform/comip-hotplug    hotplug/boost_duration             0660    system  system
+
+# Mali DVFS
+/sys/devices/platform/mali.0     boost_frequency   0220   system  system
+/sys/devices/platform/mali.0     clk_frequency     0660   system  system
+/sys/devices/platform/mali.0     temperature_control   0660   system  system
+/sys/devices/platform/mali.0     dvfs_control   0660   system  system
+/sys/devices/platform/mali.0     debug_level   0660   system  system
+/sys/devices/platform/mali.0     perf_level   0660   system  system
+
+# Modem
+/dev/lmi3                  0660   radio     system
+
+# 输入设备
+/sys/devices/virtual/input/input*   enable      0660  root   input
+/sys/devices/virtual/input/input*   poll_delay  0660  root   input
+/dev/input/event*   enable      0660  root   input
+
+# 相机 (mediaserver uid=media group=camera; 无此规则 /dev/video0 为 0600 root,
+# camera HAL 打不开 -> get_number_of_cameras 返回 0)
+/dev/video*               0660   media     camera
+
+# Hantro VPU (JPEG 硬件编码器 /dev/hx280enc_h1 原为 0600 root -> h1encoder
+# EWLInit 打不开 -> "Init EWL is fail" -> jpeg encode failed, 拍照无法出片)
+# on2psm/on2map 是 ON2 电源管理(Clock Enable)与寄存器映射设备, mediaserver
+# 同样需要 (0600 root 时 EWLInit 报 "ON2PSM: Clock Enable failture")
+/dev/hx280enc_h1          0660   media     camera
+/dev/hx280enc             0660   media     camera
+/dev/hx170dec             0660   media     camera
+/dev/on2psm               0660   media     camera
+/dev/on2map               0660   media     camera
+
+# 手电筒 (torch led; flash2 与 system_server 的 TorchService 都在 camera 组)
+# 注意: ueventd 规则按 uevent 的 DEVPATH 匹配, /sys/class/ 软链路径不生效
+/sys/devices/platform/comip-camera/leds/flashlight/brightness  0660  media  camera

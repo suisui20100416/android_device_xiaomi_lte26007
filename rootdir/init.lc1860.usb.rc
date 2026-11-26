@@ -1,0 +1,285 @@
+# Used to disable USB when switching states
+on property:sys.usb.config=none
+    write /cache/usb-trig-1-none "ok"
+    write /dev/block/mmcblk0p6 "USB1-none"
+    stop adbd
+    write /sys/class/android_usb/android0/enable 0
+    write /sys/class/android_usb/android0/bDeviceClass 0
+    setprop sys.usb.state $sys.usb.config
+
+#mtp,mass_storage,adb
+on property:sys.usb.config=mtp,mass_storage,adb
+    write /cache/usb-trig-2-mtp_mass_storage_adb "ok"
+    write /dev/block/mmcblk0p6 "USB2-mtp_mass_storage_adb"
+    write /sys/class/android_usb/android0/enable 0
+    write /sys/class/android_usb/android0/idVendor 2717
+    write /sys/class/android_usb/android0/idProduct ff68
+    write /sys/class/android_usb/android0/f_ffs/aliases adb
+    write /sys/class/android_usb/android0/functions $sys.usb.config
+    write /sys/class/android_usb/android0/enable 1
+    start adbd
+    setprop sys.usb.state $sys.usb.config
+
+#mtp,mass_storage
+on property:sys.usb.config=mtp,mass_storage
+    write /cache/usb-trig-3-mtp_mass_storage "ok"
+    write /dev/block/mmcblk0p6 "USB3-mtp_mass_storage"
+    write /sys/class/android_usb/android0/enable 0
+    write /sys/class/android_usb/android0/idVendor 2717
+    write /sys/class/android_usb/android0/idProduct ff60
+    write /sys/class/android_usb/android0/f_ffs/aliases adb
+    write /sys/class/android_usb/android0/functions $sys.usb.config
+    write /sys/class/android_usb/android0/enable 1
+    setprop sys.usb.state $sys.usb.config
+
+#ptp,mass_storage,adb
+on property:sys.usb.config=ptp,mass_storage,adb
+    write /cache/usb-trig-4-ptp_mass_storage_adb "ok"
+    write /dev/block/mmcblk0p6 "USB4-ptp_mass_storage_adb"
+    write /sys/class/android_usb/android0/enable 0
+    write /sys/class/android_usb/android0/idVendor 2717
+    write /sys/class/android_usb/android0/idProduct ff38
+    write /sys/class/android_usb/android0/f_ffs/aliases adb
+    write /sys/class/android_usb/android0/functions $sys.usb.config
+    write /sys/class/android_usb/android0/enable 1
+    start adbd
+    setprop sys.usb.state $sys.usb.config
+
+#ptp,mass_storage
+on property:sys.usb.config=ptp,mass_storage
+    write /cache/usb-trig-5-ptp_mass_storage "ok"
+    write /dev/block/mmcblk0p6 "USB5-ptp_mass_storage"
+    write /sys/class/android_usb/android0/enable 0
+    write /sys/class/android_usb/android0/idVendor 2717
+    write /sys/class/android_usb/android0/idProduct ff30
+    write /sys/class/android_usb/android0/f_ffs/aliases adb
+    write /sys/class/android_usb/android0/functions $sys.usb.config
+    write /sys/class/android_usb/android0/enable 1
+    setprop sys.usb.state $sys.usb.config
+
+#rndis,adb,serial
+on property:sys.usb.config=rndis,adb,serial
+    write /cache/usb-trig-6-rndis_adb_serial "ok"
+    write /dev/block/mmcblk0p6 "USB6-rndis_adb_serial"
+    write /sys/class/android_usb/android0/enable 0
+    write /sys/class/android_usb/android0/idVendor 18D1
+    write /sys/class/android_usb/android0/idProduct 181F
+    write /sys/class/android_usb/android0/functions rndis,serial,adb
+    write /sys/class/android_usb/android0/f_rndis/wceis 1
+    write /sys/class/android_usb/android0/f_serial/serial_port_num 4
+    write /sys/class/android_usb/android0/enable 1
+    start adbd
+    setprop sys.usb.state rndis,serial,adb
+
+#rndis,serial,adb
+on property:sys.usb.config=rndis,serial,adb
+    write /cache/usb-trig-7-rndis_serial_adb "ok"
+    write /dev/block/mmcblk0p6 "USB7-rndis_serial_adb"
+    write /sys/class/android_usb/android0/enable 0
+    write /sys/class/android_usb/android0/idVendor 18D1
+    write /sys/class/android_usb/android0/idProduct 181F
+    write /sys/class/android_usb/android0/f_ffs/aliases adb
+    write /sys/class/android_usb/android0/functions $sys.usb.config
+    write /sys/class/android_usb/android0/f_rndis/wceis 1
+    write /sys/class/android_usb/android0/f_serial/serial_port_num 4
+    write /sys/class/android_usb/android0/enable 1
+    start adbd
+    setprop sys.usb.state $sys.usb.config
+
+#rndis,serial
+on property:sys.usb.config=rndis,serial
+    write /cache/usb-trig-8-rndis_serial "ok"
+    write /dev/block/mmcblk0p6 "USB8-rndis_serial"
+    write /sys/class/android_usb/android0/enable 0
+    write /sys/class/android_usb/android0/idVendor 18D1
+    write /sys/class/android_usb/android0/idProduct 181F
+    write /sys/class/android_usb/android0/f_ffs/aliases adb
+    write /sys/class/android_usb/android0/functions $sys.usb.config
+    write /sys/class/android_usb/android0/f_rndis/wceis 1
+    write /sys/class/android_usb/android0/f_serial/serial_port_num 4
+    write /sys/class/android_usb/android0/enable 1
+    setprop sys.usb.state $sys.usb.config
+
+#rndis,adb
+on property:sys.usb.config=rndis,adb
+    write /cache/usb-trig-9-rndis_adb "ok"
+    write /dev/block/mmcblk0p6 "USB9-rndis_adb"
+    write /sys/class/android_usb/android0/enable 0
+    write /sys/class/android_usb/android0/idVendor 18D1
+    write /sys/class/android_usb/android0/idProduct 181E
+    write /sys/class/android_usb/android0/f_ffs/aliases adb
+    write /sys/class/android_usb/android0/functions $sys.usb.config
+    write /sys/class/android_usb/android0/f_rndis/wceis 1
+    write /sys/class/android_usb/android0/enable 1
+    start adbd
+    setprop sys.usb.state $sys.usb.config
+
+#rndis
+on property:sys.usb.config=rndis
+    write /cache/usb-trig-10-rndis "ok"
+    write /dev/block/mmcblk0p6 "USB10-rndis"
+    write /sys/class/android_usb/android0/enable 0
+    write /sys/class/android_usb/android0/idVendor 18D1
+    write /sys/class/android_usb/android0/idProduct 181E
+    write /sys/class/android_usb/android0/f_ffs/aliases adb
+    write /sys/class/android_usb/android0/functions $sys.usb.config
+    write /sys/class/android_usb/android0/f_rndis/wceis 1
+    write /sys/class/android_usb/android0/enable 1
+    setprop sys.usb.state $sys.usb.config
+
+#mass_storage,serial,adb
+on property:sys.usb.config=mass_storage,serial,adb
+    write /cache/usb-trig-11-mass_storage_serial_adb "ok"
+    write /dev/block/mmcblk0p6 "USB11-mass_storage_serial_adb"
+    write /sys/class/android_usb/android0/enable 0
+    write /sys/class/android_usb/android0/idVendor 18D1
+    write /sys/class/android_usb/android0/idProduct 181B
+    write /sys/class/android_usb/android0/f_ffs/aliases adb
+    write /sys/class/android_usb/android0/functions $sys.usb.config
+    write /sys/class/android_usb/android0/f_serial/serial_port_num 5
+    write /sys/class/android_usb/android0/enable 1
+    start adbd
+    setprop sys.usb.state $sys.usb.config
+
+
+#accessory,adb
+on property:sys.usb.config=accessory,adb
+    write /cache/usb-trig-12-accessory_adb "ok"
+    write /dev/block/mmcblk0p6 "USB12-accessory_adb"
+    write /sys/class/android_usb/android0/enable 0
+    write /sys/class/android_usb/android0/idVendor 18D1
+    write /sys/class/android_usb/android0/idProduct 2D00
+    write /sys/class/android_usb/android0/f_ffs/aliases adb
+    write /sys/class/android_usb/android0/functions $sys.usb.config
+    write /sys/class/android_usb/android0/enable 1
+    start adbd
+    setprop sys.usb.state $sys.usb.config
+
+#accessory
+on property:sys.usb.config=accessory
+    write /cache/usb-trig-13-accessory "ok"
+    write /dev/block/mmcblk0p6 "USB13-accessory"
+    write /sys/class/android_usb/android0/enable 0
+    write /sys/class/android_usb/android0/idVendor 18D1
+    write /sys/class/android_usb/android0/idProduct 2D01
+    write /sys/class/android_usb/android0/f_ffs/aliases adb
+    write /sys/class/android_usb/android0/functions $sys.usb.config
+    write /sys/class/android_usb/android0/enable 1
+    setprop sys.usb.state $sys.usb.config
+
+#adb
+on property:sys.usb.config=adb
+    write /cache/usb-trig-14-adb "ok"
+    write /dev/block/mmcblk0p6 "USB14-adb"
+    write /sys/class/android_usb/android0/enable 0
+    write /sys/class/android_usb/android0/idVendor 2717
+    write /sys/class/android_usb/android0/idProduct ff08
+    write /sys/class/android_usb/android0/f_ffs/aliases adb
+    write /sys/class/android_usb/android0/functions $sys.usb.config
+    write /sys/class/android_usb/android0/enable 1
+    start adbd
+    setprop sys.usb.state $sys.usb.config
+
+#mtp,adb
+on property:sys.usb.config=mtp,adb
+    write /cache/usb-trig-15-mtp_adb "ok"
+    write /dev/block/mmcblk0p6 "USB15-mtp_adb"
+    write /sys/class/android_usb/android0/enable 0
+    write /sys/class/android_usb/android0/idVendor  2717
+    write /sys/class/android_usb/android0/idProduct ff48
+    write /sys/class/android_usb/android0/f_ffs/aliases adb
+    write /sys/class/android_usb/android0/functions $sys.usb.config
+    write /sys/class/android_usb/android0/enable 1
+    start adbd
+    setprop sys.usb.state $sys.usb.config
+
+#mtp
+on property:sys.usb.config=mtp
+    write /cache/usb-trig-16-mtp "ok"
+    write /dev/block/mmcblk0p6 "USB16-mtp"
+    write /sys/class/android_usb/android0/enable 0
+    write /sys/class/android_usb/android0/idVendor 2717
+    write /sys/class/android_usb/android0/idProduct ff40
+    write /sys/class/android_usb/android0/f_ffs/aliases adb
+    write /sys/class/android_usb/android0/functions $sys.usb.config
+    write /sys/class/android_usb/android0/enable 1
+    setprop sys.usb.state $sys.usb.config
+
+#ptp,adb
+on property:sys.usb.config=ptp,adb
+    write /cache/usb-trig-17-ptp_adb "ok"
+    write /dev/block/mmcblk0p6 "USB17-ptp_adb"
+    write /sys/class/android_usb/android0/enable 0
+    write /sys/class/android_usb/android0/idVendor 2717
+    write /sys/class/android_usb/android0/idProduct ff18
+    write /sys/class/android_usb/android0/f_ffs/aliases adb
+    write /sys/class/android_usb/android0/functions $sys.usb.config
+    write /sys/class/android_usb/android0/enable 1
+    start adbd
+    setprop sys.usb.state $sys.usb.config
+
+#ptp
+on property:sys.usb.config=ptp
+    write /cache/usb-trig-18-ptp "ok"
+    write /dev/block/mmcblk0p6 "USB18-ptp"
+    write /sys/class/android_usb/android0/enable 0
+    write /sys/class/android_usb/android0/idVendor 2717
+    write /sys/class/android_usb/android0/idProduct ff10
+    write /sys/class/android_usb/android0/f_ffs/aliases adb
+    write /sys/class/android_usb/android0/functions $sys.usb.config
+    write /sys/class/android_usb/android0/enable 1
+    setprop sys.usb.state $sys.usb.config
+
+#serial,adb
+on property:sys.usb.config=serial,adb
+    write /cache/usb-trig-19-serial_adb "ok"
+    write /dev/block/mmcblk0p6 "USB19-serial_adb"
+    write /sys/class/android_usb/android0/enable 0
+    write /sys/class/android_usb/android0/idVendor 18D1
+    write /sys/class/android_usb/android0/idProduct 1816
+    write /sys/class/android_usb/android0/f_ffs/aliases adb
+    write /sys/class/android_usb/android0/functions $sys.usb.config
+    write /sys/class/android_usb/android0/f_serial/serial_port_num 4
+    write /sys/class/android_usb/android0/enable 1
+    start adbd
+    setprop sys.usb.state $sys.usb.config
+
+
+#serial
+on property:sys.usb.config=serial
+    write /cache/usb-trig-20-serial "ok"
+    write /dev/block/mmcblk0p6 "USB20-serial"
+    write /sys/class/android_usb/android0/enable 0
+    write /sys/class/android_usb/android0/idVendor 18D1
+    write /sys/class/android_usb/android0/idProduct 1816
+    write /sys/class/android_usb/android0/f_ffs/aliases adb
+    write /sys/class/android_usb/android0/functions $sys.usb.config
+    write /sys/class/android_usb/android0/f_serial/serial_port_num 4
+    write /sys/class/android_usb/android0/enable 1
+    setprop sys.usb.state $sys.usb.config
+
+
+#USB Charging Only configuration
+#for android_usb device should not been none,so set a default function in this mode
+on property:sys.usb.config=charging
+    write /cache/usb-trig-21-charging "ok"
+    write /dev/block/mmcblk0p6 "USB21-charging"
+    write /sys/class/android_usb/android0/enable 0
+    write /sys/class/android_usb/android0/idVendor 18D1
+    write /sys/class/android_usb/android0/idProduct 181C
+    write /sys/class/android_usb/android0/functions mtp,mass_storage,adb
+    write /sys/class/android_usb/android0/enable 1
+    setprop sys.usb.state $sys.usb.config
+    setprop sys.usb.charging yes
+
+on property:sys.usb.charging=yes
+    write /sys/devices/platform/comip-u2d/charge_mode 1
+
+on property:sys.usb.charging=no
+    write /sys/devices/platform/comip-u2d/charge_mode 0
+
+# Used to set USB configuration at boot and to switch the configuration
+# when changing the default configuration
+on property:persist.sys.usb.config=*
+    write /cache/usb-trig-0-persist "ok"
+    setprop sys.usb.config $persist.sys.usb.config

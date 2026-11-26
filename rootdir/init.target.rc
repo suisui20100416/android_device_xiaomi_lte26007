@@ -1,0 +1,40 @@
+# lte26007 target 配置 (init.c main 会自动加载 /init.target.rc, 硬编码路径)
+# ---------------------------------------------------------------
+# 背景: init.rc 的 import /init.${ro.hardware}.rc 若 ro.hardware 为空
+# 会静默丢弃 import, 导致 init.leadcoreinnopower.rc 完全不加载.
+# 本文件用硬编码路径做 FFS/USB 兜底配置, 不依赖板级 rc.
+
+on fs
+    # FunctionFS 兜底 (板级 rc 若已 mount 会 EBUSY, 无害)
+    mkdir /dev/usb-ffs 0770 shell shell
+    mkdir /dev/usb-ffs/adb 0770 shell shell
+    mount functionfs adb /dev/usb-ffs/adb uid=2000,gid=2000
+
+on post-fs-data
+    # 联芯 amt 分区存产线设备序列号 (/amt/sn.txt, 如 XXXXXXXXXXXX)。
+    # 原 ro.serialno 为空 -> adb 显示默认 0123456789ABCDEF、
+    # 关于手机->序列号 "未知"。由脚本设置 ro.serialno (Settings/Build.SERIAL)
+    # 与 USB iSerial (主机 adb devices 显示)。
+    # ★ 不能在此直接 exec sh -c "...$(cat ...)": init 的 expand_props 会把
+    #   $(…) 里的 $ 当属性引用解析并报 "prop name too long", 命令不可靠。
+    exec /system/bin/sh /system/bin/set-serial.sh
+
+on boot
+    # 联芯 OMX 插件 symlink: 4.4 OMXMaster 硬编码加载 libstagefrighthw.so,
+    # 而联芯插件名为 libon2_stagefrighthw.so (含 createOMXPlugin 并注册
+    # OMX.hantro.* 组件)。无 symlink 时 Hantro H1 硬件编码器不可用 ->
+    # 录像 fallback 软编码器 OMX.google.h264.encoder 失败(-19/-1007);
+    # 有 symlink 后录像走 H1 硬件编码成功 (拍照 JPEG 编码不受影响)。
+    symlink /system/lib/libon2_stagefrighthw.so /system/lib/libstagefrighthw.so
+    # USB 硬配置: 4.4 init 加载 persist 属性不触发 on property trigger,
+    # 官方 init.lc1860.usb.rc 从未被 import(init.rc 只 import ${ro.hardware}.rc).
+    # 直接写 sysfs 配 adb (参照 recovery 已验证写法).
+    write /sys/class/android_usb/android0/enable 0
+    write /sys/class/android_usb/android0/idVendor 2717
+    write /sys/class/android_usb/android0/idProduct ff08
+    write /sys/class/android_usb/android0/f_ffs/aliases adb
+    write /sys/class/android_usb/android0/functions adb
+    # iSerial 已由 set-serial.sh 在 post-fs-data 写入 (早于此处 enable=1)
+    write /sys/class/android_usb/android0/enable 1
+    start adbd
+    setprop sys.usb.state adb

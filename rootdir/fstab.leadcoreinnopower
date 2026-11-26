@@ -1,0 +1,27 @@
+# Copyright (C) 2026 The CyanogenMod Project
+#
+# Licensed under the Apache License, Version 2.0 (the "License");
+# you may not use this file except in compliance with the License.
+# You may obtain a copy of the License at
+#
+#      http://www.apache.org/licenses/LICENSE-2.0
+#
+# Unless required by applicable law or agreed to in writing, software
+# distributed under the License is distributed on an "AS IS" BASIS,
+# WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+# See the License for the specific language governing permissions and
+# limitations under the License.
+
+# fstab.lte26007 - 红米2A (Leadcore LC1860)
+# 参数来源: 官方 ramdisk fstab.leadcoreinnopower
+
+# Android fstab file.
+#<src>                                         <mnt_point>  <type>  <mnt_flags and options>  <fs_mgr_flags>
+# The filesystem that contains the filesystem checker binary (typically /system) cannot
+# specify MF_CHECK, and must come before any filesystems that do specify MF_CHECK
+
+/dev/block/platform/comip-mmc.1/by-name/system                    /system          ext4    ro,barrier=1                                                    wait
+/dev/block/platform/comip-mmc.1/by-name/cache                     /cache           ext4    noatime,nosuid,nodev,barrier=1,data=ordered                     wait
+/dev/block/platform/comip-mmc.1/by-name/userdata                  /data            ext4    noatime,nosuid,nodev,barrier=1,data=ordered,noauto_da_alloc     wait
+/devices/platform/comip-mmc.0/mmc_host/mmc1                       auto             vfat    defaults                                                        voldmanaged=sdcard1:auto,noemulatedsd
+/devices/platform/comip-hcd/usb1                                  /mnt/media_rw/usbotg      vfat    defaults        voldmanaged=usbotg:auto,noemulatedsd

@@ -1,0 +1,414 @@
+# 官方板级 rc 的 import (此前被误删, 导致 WiFi/BT supplicant 服务全不存在)
+# 注意: 不 import /init.lc1860.usb.rc —— 官方 USB trigger 依赖 persist 属性
+# 触发(4.4 init 不触发)且 mtp 配置可能干扰; USB 由 init.target.rc 硬配置.
+import init.lc1860.3connective.rc
+
+on early-init
+    # TODO: 启动诊断打点 (写 panic 分区, 定位后删除)
+    write /dev/block/mmcblk0p6 "DIAG1-EARLYINIT"
+    sync
+    mount debugfs debugfs /sys/kernel/debug
+    chmod 0755 /sys/kernel/debug
+
+on init
+    write /dev/block/mmcblk0p6 "DIAG2-INIT"
+    sync
+
+    # 存储配置 (与官方一致, fuse 模拟内部卡 + 实体外卡)
+    mkdir /mnt/shell/emulated 0700 shell shell
+    mkdir /storage/emulated 0555 root root
+    mkdir /storage/emulated/0 0000 root root
+    mkdir /storage/sdcard1 0000 system system
+    mkdir /storage/usbotg 0700 system system
+    mkdir /mnt/media_rw/usbotg 0700 media_rw media_rw
+    mkdir /mnt/media_rw/sdcard1 0700 media_rw media_rw
+
+    export EXTERNAL_STORAGE /storage/emulated/legacy
+    export PRIMARY_STORAGE /storage/sdcard0
+    export SECONDARY_STORAGE /storage/sdcard1
+    export EMULATED_STORAGE_SOURCE /mnt/shell/emulated
+    export EMULATED_STORAGE_TARGET /storage/emulated
+
+    # 兼容旧路径
+    symlink /storage/emulated/legacy /sdcard
+    symlink /storage/emulated/legacy /mnt/sdcard
+    symlink /mnt/shell/emulated/0 /storage/emulated/legacy
+    symlink /storage/emulated/legacy /storage/sdcard0
+
+on fs
+    # FunctionFS (CM11 adbd 使用 ffs 模式, 参照 recovery 的配置)
+    mkdir /dev/usb-ffs 0770 shell shell
+    mkdir /dev/usb-ffs/adb 0770 shell shell
+    mount functionfs adb /dev/usb-ffs/adb uid=2000,gid=2000
+    sync
+    # 挂载分区
+    mount_all /fstab.leadcoreinnopower
+    sync
+    # amt 分区 (产线校准数据, 无分区时忽略失败)
+    # 注意: CM init 的 do_mount 不创建挂载点目录, 必须先 mkdir (官方 init 会自动建)
+    mkdir /amt 0770 system system
+    mount ext4 /dev/block/platform/comip-mmc.1/by-name/amt /amt wait rw
+    copy /amt/vbatt /proc/driver/comip_battery
+    setprop ro.crypto.fuse_sdcard true
+
+on post-fs
+    start thermal
+    chown system system /dev/block/mmcblk0p15
+    chmod 0660 /dev/block/mmcblk0p15
+    chown system system /dev/block/mmcblk0p3
+    chmod 0660 /dev/block/mmcblk0p3
+
+on post-fs-data
+    # adb root 调试能力 (persist 加载在 /data 挂载后会覆盖 init 期设置, 此处重设)
+    setprop persist.sys.root_access 3
+    # 声明 GSM/LTE 设备: getLteOnGsmMode() = telephony.lteOnGsmDevice,
+    # 影响 QS/Settings 的 LTE 判定 (build.prop 的 PRODUCT_PROPERTY_OVERRIDES
+    # 会丢弃该非 ro 属性, 这里直接设置)
+    setprop telephony.lteOnGsmDevice 1
+    # emsd (联芯 modem 守护) 的 nvram 恢复流程要从 /amt/nvram_amt_data.bin
+    # 写 /data/leadcore/nvram/, 它自己不建目录 (官方由产线/首启流程保证)
+    mkdir /data/leadcore 0771 radio radio
+    mkdir /data/leadcore/nvram 0771 radio radio
+    # radio_config 生成 rild.cfg0/1 的目录 (官方 init.rc 同款):
+    # 缺目录/缺 cfg 时 vendor rild 报 "Can not open .../rild.cfg0" 后退出
+    mkdir /data/leadcore/radio 0755 radio system
+    # TeleService(radio uid) 不在 system 组, 无法写 0771 的 dalvik-cache,
+    # dexopt 失败导致 ClassNotFound; 放开目录权限
+    chmod 0777 /data/dalvik-cache
+    sync
+    # WiFi NVRAM (amt 校准 + system 模板, 首次开机生成)
+    mkdir /data/misc/wifi 0775 wifi wifi
+    start setup_wifi_nvram
+
+    # 光感/距离
+    chown system system /dev/light
+    chown system system /dev/proximity
+    chown system system /dev/st480
+    chown system system /sys/class/misc/proximity/ps_threshold_cali
+    chmod 0660 /dev/light
+    chmod 0660 /dev/proximity
+    chmod 0660 /dev/st480
+
+    # 罗盘 (AKM AK09911)
+    chown system system /dev/mag_mmc3416x
+    chown system system /dev/ecompass_ctrl
+    chmod 0660 /dev/mag_mmc3416x
+    chmod 0660 /dev/ecompass_ctrl
+    mkdir /data/misc/sensors 0777 system system
+    chown system system /sys/class/compass/akm09911/enable_mag
+    chown system system /sys/class/compass/akm09911/delay_mag
+    chown system system /dev/akm09911
+    chown system system /dev/akm09911_dev
+    chown system system /sys/class/compass/akm09911/enable_acc
+    chown system system /sys/class/compass/akm09911/accel
+    chown system system /sys/class/compass/akm09911/delay_acc
+    chown system system /sys/class/compass/akm09911/delay_fusion
+    chown system system /sys/class/compass/akm09911/enable_fusion
+    chmod 0660 /sys/class/compass/akm09911/enable_acc
+    chmod 0660 /sys/class/compass/akm09911/delay_acc
+    chmod 0660 /sys/class/compass/akm09911/delay_fusion
+    chmod 0660 /sys/class/compass/akm09911/enable_fusion
+    chmod 0660 /sys/class/compass/akm09911/accel
+    chmod 0660 /dev/akm09911
+    chmod 0660 /dev/akm09911_dev
+    chmod 0660 /sys/class/compass/akm09911/enable_mag
+    chmod 0660 /sys/class/compass/akm09911/delay_mag
+
+    # Invensense IIO 传感器 (iio:device0 加速度+陀螺)
+    chown system system /sys/bus/iio/devices/iio:device0/
+    chmod 755 /sys/bus/iio/devices/iio:device0/
+    chown system system /dev/iio:device0
+    chmod 660 /dev/iio:device0
+    chown system system /sys/bus/iio/devices/iio:device0/accl_enable
+    chmod 660 /sys/bus/iio/devices/iio:device0/accl_enable
+    chown system system /sys/bus/iio/devices/iio:device0/accl_matrix
+    chmod 660 /sys/bus/iio/devices/iio:device0/accl_matrix
+    chown system system /sys/bus/iio/devices/iio:device0/buffer/length
+    chmod 660 /sys/bus/iio/devices/iio:device0/buffer/length
+    chown system system /sys/bus/iio/devices/iio:device0/buffer/enable
+    chmod 660 /sys/bus/iio/devices/iio:device0/buffer/enable
+    chown system system /sys/bus/iio/devices/iio:device0/dmp_firmware
+    chmod 660 /sys/bus/iio/devices/iio:device0/dmp_firmware
+    chown system system /sys/bus/iio/devices/iio:device0/dmp_on
+    chmod 660 /sys/bus/iio/devices/iio:device0/dmp_on
+    chown system system /sys/bus/iio/devices/iio:device0/dmp_int_on
+    chmod 660 /sys/bus/iio/devices/iio:device0/dmp_int_on
+    chown system system /sys/bus/iio/devices/iio:device0/dmp_event_int_on
+    chmod 660 /sys/bus/iio/devices/iio:device0/dmp_event_int_on
+    chown system system /sys/bus/iio/devices/iio:device0/dmp_output_rate
+    chmod 660 /sys/bus/iio/devices/iio:device0/dmp_output_rate
+    chown system system /sys/bus/iio/devices/iio:device0/gyro_enable
+    chmod 660 /sys/bus/iio/devices/iio:device0/gyro_enable
+    chown system system /sys/bus/iio/devices/iio:device0/gyro_matrix
+    chmod 660 /sys/bus/iio/devices/iio:device0/gyro_matrix
+    chown system system /sys/bus/iio/devices/iio:device0/in_accel_scale
+    chmod 660 /sys/bus/iio/devices/iio:device0/in_accel_scale
+    chown system system /sys/bus/iio/devices/iio:device0/motion_lpa_on
+    chmod 660 /sys/bus/iio/devices/iio:device0/motion_lpa_on
+    chown system system /sys/bus/iio/devices/iio:device0/motion_lpa_freq
+    chmod 660 /sys/bus/iio/devices/iio:device0/motion_lpa_freq
+    chown system system /sys/bus/iio/devices/iio:device0/motion_lpa_threshold
+    chmod 660 /sys/bus/iio/devices/iio:device0/motion_lpa_threshold
+    chown system system /sys/bus/iio/devices/iio:device0/motion_lpa_duration
+    chmod 660 /sys/bus/iio/devices/iio:device0/motion_lpa_duration
+    chown system system /sys/bus/iio/devices/iio:device0/pedometer_steps
+    chmod 660 /sys/bus/iio/devices/iio:device0/pedometer_steps
+    chown system system /sys/bus/iio/devices/iio:device0/pedometer_time
+    chmod 660 /sys/bus/iio/devices/iio:device0/pedometer_time
+    chown system system /sys/bus/iio/devices/iio:device0/power/runtime_status
+    chmod 660 /sys/bus/iio/devices/iio:device0/power/runtime_status
+    chown system system /sys/bus/iio/devices/iio:device0/power/control
+    chmod 660 /sys/bus/iio/devices/iio:device0/power/control
+    chown system system /sys/bus/iio/devices/iio:device0/power/runtime_suspended_time
+    chmod 660 /sys/bus/iio/devices/iio:device0/power/runtime_suspended_time
+    chown system system /sys/bus/iio/devices/iio:device0/power/runtime_active_time
+    chmod 660 /sys/bus/iio/devices/iio:device0/power/runtime_active_time
+    chown system system /sys/bus/iio/devices/iio:device0/power/autosuspend_delay_ms
+    chmod 660 /sys/bus/iio/devices/iio:device0/power/autosuspend_delay_ms
+    chown system system /sys/bus/iio/devices/iio:device0/power_state
+    chmod 660 /sys/bus/iio/devices/iio:device0/power_state
+    chown system system /sys/bus/iio/devices/iio:device0/quaternion_on
+    chmod 660 /sys/bus/iio/devices/iio:device0/quaternion_on
+    chown system system /sys/bus/iio/devices/iio:device0/sampling_frequency
+    chmod 660 /sys/bus/iio/devices/iio:device0/sampling_frequency
+    chown system system /sys/bus/iio/devices/iio:device0/sampling_frequency_available
+    chmod 660 /sys/bus/iio/devices/iio:device0/sampling_frequency_available
+    chown system system /sys/bus/iio/devices/iio:device0/self_test
+    chmod 660 /sys/bus/iio/devices/iio:device0/self_test
+    chown system system /sys/bus/iio/devices/iio:device0/scan_elements
+    chmod 755 /sys/bus/iio/devices/iio:device0/scan_elements
+    # scan_elements 下的 *_en 通道使能文件: sensorservice(system) 需要写权限。
+    # sysfs 不支持 chown (EROFS), 只能 chmod 0666 (否则 Permission denied ->
+    # IIO buffer 无加速度数据 -> 自动旋转失效)
+    chmod 0666 /sys/bus/iio/devices/iio:device0/scan_elements/in_accel_x_en
+    chmod 0666 /sys/bus/iio/devices/iio:device0/scan_elements/in_accel_y_en
+    chmod 0666 /sys/bus/iio/devices/iio:device0/scan_elements/in_accel_z_en
+    chmod 0666 /sys/bus/iio/devices/iio:device0/scan_elements/in_anglvel_x_en
+    chmod 0666 /sys/bus/iio/devices/iio:device0/scan_elements/in_anglvel_y_en
+    chmod 0666 /sys/bus/iio/devices/iio:device0/scan_elements/in_anglvel_z_en
+    chmod 0666 /sys/bus/iio/devices/iio:device0/scan_elements/in_quaternion_r_en
+    chmod 0666 /sys/bus/iio/devices/iio:device0/scan_elements/in_quaternion_x_en
+    chmod 0666 /sys/bus/iio/devices/iio:device0/scan_elements/in_quaternion_y_en
+    chmod 0666 /sys/bus/iio/devices/iio:device0/scan_elements/in_quaternion_z_en
+    chmod 0666 /sys/bus/iio/devices/iio:device0/scan_elements/in_timestamp_en
+    # 官方 init 的其余 IIO 文件权限。HAL (libinvensense_hal) 以 O_RDWR 打开
+    # event_display_orientation / event_accel_motion / event_tap 等 fd 用于 poll,
+    # 缺失权限时 MPL/DMP 初始化中止 -> 自动旋转无数据。sysfs 不支持 chown(EROFS),
+    # 用 0666 保证 sensorservice(system) 可读写。
+    chmod 0666 /sys/bus/iio/devices/iio:device0/display_orientation_on
+    chmod 0666 /sys/bus/iio/devices/iio:device0/event_accel_motion
+    chmod 0666 /sys/bus/iio/devices/iio:device0/event_display_orientation
+    chmod 0666 /sys/bus/iio/devices/iio:device0/event_tap
+    chmod 0666 /sys/bus/iio/devices/iio:device0/firmware_loaded
+    chmod 0666 /sys/bus/iio/devices/iio:device0/name
+    chmod 0666 /sys/bus/iio/devices/iio:device0/dev
+    chmod 0666 /sys/bus/iio/devices/iio:device0/read_accel
+    chmod 0666 /sys/bus/iio/devices/iio:device0/read_gyro
+    chmod 0666 /sys/bus/iio/devices/iio:device0/reg_dump
+    chmod 0666 /sys/bus/iio/devices/iio:device0/temperature
+    chmod 0666 /sys/bus/iio/devices/iio:device0/bias_accel
+    chmod 0666 /sys/bus/iio/devices/iio:device0/bias_gyro
+    chmod 0666 /sys/bus/iio/devices/iio:device0/in_accel_x_calibbias
+    chmod 0666 /sys/bus/iio/devices/iio:device0/in_accel_y_calibbias
+    chmod 0666 /sys/bus/iio/devices/iio:device0/in_accel_z_calibbias
+    chmod 0666 /sys/bus/iio/devices/iio:device0/in_accel_x_offset
+    chmod 0666 /sys/bus/iio/devices/iio:device0/in_accel_y_offset
+    chmod 0666 /sys/bus/iio/devices/iio:device0/in_accel_z_offset
+    chmod 0666 /sys/bus/iio/devices/iio:device0/in_accel_x_raw
+    chmod 0666 /sys/bus/iio/devices/iio:device0/in_accel_y_raw
+    chmod 0666 /sys/bus/iio/devices/iio:device0/in_accel_z_raw
+    chmod 0666 /sys/bus/iio/devices/iio:device0/in_anglvel_scale
+    chmod 0666 /sys/bus/iio/devices/iio:device0/in_anglvel_x_calibbias
+    chmod 0666 /sys/bus/iio/devices/iio:device0/in_anglvel_y_calibbias
+    chmod 0666 /sys/bus/iio/devices/iio:device0/in_anglvel_z_calibbias
+    chmod 0666 /sys/bus/iio/devices/iio:device0/in_anglvel_x_raw
+    chmod 0666 /sys/bus/iio/devices/iio:device0/in_anglvel_y_raw
+    chmod 0666 /sys/bus/iio/devices/iio:device0/in_anglvel_z_raw
+    chmod 0666 /sys/bus/iio/devices/iio:device0/in_quaternion_r_raw
+    chmod 0666 /sys/bus/iio/devices/iio:device0/in_quaternion_x_raw
+    chmod 0666 /sys/bus/iio/devices/iio:device0/in_quaternion_y_raw
+    chmod 0666 /sys/bus/iio/devices/iio:device0/in_quaternion_z_raw
+    chmod 0666 /sys/bus/iio/devices/iio:device0/tap_on
+    chmod 0666 /sys/bus/iio/devices/iio:device0/tap_threshold
+    chmod 0666 /sys/bus/iio/devices/iio:device0/tap_time
+    chmod 0666 /sys/bus/iio/devices/iio:device0/tap_min_count
+    chown system system /sys/bus/iio/devices/iio:device0/trigger
+    chmod 755 /sys/bus/iio/devices/iio:device0/trigger
+    # HAL(MPLSensor) 需要读写 current_trigger/name，否则日志报
+    # "HAL:could not open current trigger"
+    chmod 0666 /sys/bus/iio/devices/iio:device0/trigger/current_trigger
+    chmod 0666 /sys/bus/iio/devices/iio:device0/trigger/name
+    chown system system /sys/bus/iio/devices/iio:device0/power
+    chmod 755 /sys/bus/iio/devices/iio:device0/power
+
+    # 陀螺仪 IIO (iio:device1)
+    chown system system /sys/bus/iio/devices/iio:device1/
+    chmod 755 /sys/bus/iio/devices/iio:device1/
+    chown system system /dev/iio:device1
+    chmod 660 /dev/iio:device1
+    chown system system /sys/bus/iio/devices/iio:device1/sampling_frequency
+    chmod 660 /sys/bus/iio/devices/iio:device1/sampling_frequency
+    chown system system /sys/bus/iio/devices/iio:device1/buffer/length
+    chmod 660 /sys/bus/iio/devices/iio:device1/buffer/length
+    chown system system /sys/bus/iio/devices/iio:device1/buffer/enable
+    chmod 660 /sys/bus/iio/devices/iio:device1/buffer/enable
+    chown system system /sys/bus/iio/devices/iio:device1/trigger/current_trigger
+    chmod 660 /sys/bus/iio/devices/iio:device1/trigger/current_trigger
+
+    write /sys/bus/iio/devices/iio:device1/position 5
+
+on boot
+    sync
+on property:init.svc.zygote=running
+    sync
+on property:init.svc.zygote=restarting
+    sync
+on property:init.svc.system_server=running
+    sync
+on property:init.svc.bootanim=running
+    sync
+on property:sys.boot_completed=1
+    setprop persist.sys.root_access 3
+    sync
+    # emulated 存储用户 0 视图: vold 只做了 legacy bind, /storage/emulated/0
+    # 缺失导致 Settings->应用 statvfs ENOENT 崩溃. 手动补 bind.
+    mount none /mnt/shell/emulated/0 /storage/emulated/0 bind rec
+    start stg-bind-dbg
+    # 蓝牙: 启动内核 bluesleep 协议 (管理 BT_WAKE gpio202).
+    # 官方 vendor lib 的 LPM 流程依赖它, 未启动则芯片自睡导致 HCI 命令
+    # (Write_Ext_Inq_Response 0x0C52) 无应答 -> BT 服务自杀重启循环.
+    write /proc/bluetooth/sleep/proto 1
+    # 手电筒: torch led (camera probe 后注册, ueventd 的 /sys 规则对此不生效,
+    # 直接 chmod 放开给 camera 组的 flash2/system_server 写)
+    chmod 0666 /sys/class/leds/flashlight/brightness
+    chown media camera /sys/class/leds/flashlight/brightness
+# 蓝牙 rfkill + 唤醒脚
+    chmod 0644 /sys/class/rfkill/rfkill0/state
+    chmod 0666 /proc/bluetooth/sleep/proto
+    chmod 0666 /proc/bluetooth/sleep/btwake
+    chmod 0666 /proc/bluetooth/sleep/hostwake
+    chmod 0666 /proc/bluetooth/sleep/btwrite
+
+    # GPS (Broadcom, ttyS1)
+    chmod 0660 /dev/ttyS1
+    chmod 0666 /proc/gps/powerctrl
+    chmod 0666 /proc/gps/reset
+
+    # 传感器输入设备
+    chown system system /sys/class/input/input3/enable_device
+    chown system system /sys/class/input/input3/range
+    chown system system /sys/class/input/input3/pollrate_ms
+    chown system system /sys/class/input/input3/enable_interrupt_output
+    chown system system /sys/class/input/input2/enable_device
+    chown system system /sys/class/input/input2/range
+    chown system system /sys/class/input/input2/fifo_samples
+    chown system system /sys/class/input/input2/fifo_mode
+    chown system system /sys/class/input/input2/pollrate_ms
+
+    # 光感/距离/闪光灯
+    chown system system /sys/class/input/input4/enable
+    chown system system /sys/class/input/input4/delay
+    chown system system /sys/class/input/input5/enable
+    chown system system /sys/class/leds/flashlight/brightness
+
+    # 呼吸灯
+    chown system system /sys/class/leds/red/red_delay
+    chown system system /sys/class/leds/red/trigger
+    chown system system /sys/class/leds/green/green_delay
+    chown system system /sys/class/leds/green/trigger
+    chown system system /sys/class/leds/blue/blue_delay
+    chown system system /sys/class/leds/blue/trigger
+
+    # 显示
+    chown system system /sys/devices/platform/comipfb.0/display_prefer
+    chown system system /sys/devices/platform/comipfb.0/display_ce
+
+    # 马达/温控接口
+    chown system system /dev/sysmatdrv
+    chmod 0660 /dev/sysmatdrv
+
+# AKM 罗盘守护进程
+service akmd09911 /system/bin/akmd09911
+    class main
+    user system
+    group system misc input
+    oneshot
+
+# ALPS 地磁守护进程
+service AcdApiDaemon /system/bin/AcdApiDaemon
+    class main
+    user system
+    group system input
+    oneshot
+
+# MEMSIC 罗盘守护进程
+service memsicd /system/bin/memsicd
+    class main
+    user system
+    group system input
+    oneshot
+
+# Invensense 校准加载
+service invn_cal_accel /system/bin/invn_cal_accel load /amt/accel_cal.txt
+    class main
+    user system
+    group system
+    oneshot
+
+service invn_cal_gyro /system/bin/invn_cal_gyro load /amt/gyro_cal.txt
+    class main
+    user system
+    group system
+    oneshot
+
+# 内部卡 fuse 模拟 (datamedia)
+service sdcard /system/bin/sdcard -u 1023 -g 1023 -l /data/media /mnt/shell/emulated
+    class late_start
+
+# 外置卡 fuse
+service fuse_sdcard /system/bin/sdcard -u 1023 -g 1023 -w 1023 -d /mnt/media_rw/sdcard1 /storage/sdcard1
+    class late_start
+
+# USB OTG fuse
+service fuse_usbotg /system/bin/sdcard -u 1023 -g 1023 -d /mnt/media_rw/usbotg /storage/usbotg
+    class late_start
+
+# 温控守护进程
+service thermal /system/bin/thermal
+    class main
+    user system
+    group system
+
+# 联芯 modem 通信守护 (官方 init.rc 同款, class main 自启):
+# 管理 /dev/TTYEMS* 通道, rild(vendor 联芯版) 依赖它连 modem
+service emsd /system/bin/emsd
+    class main
+    user root
+    group radio cache inet misc
+
+# 联芯 RAT/双卡配置生成器 (官方 init.rc 同款, class main 常驻):
+# 探测 SIM 卡数量/类型后写 /data/leadcore/radio/rild.cfg{0,1},
+# vendor rild 启动时读取; 缺失则 rild 反复退出重启。
+# rild 先于本服务启动时会数次重启, cfg 生成后自动恢复 (无需额外顺序控制)。
+service radio_config /system/bin/radio_config
+    class main
+    user root
+    group radio
+
+# TODO: WiFi NVRAM 生成 (验证通过后改为 oneshot 静默)
+service setup_wifi_nvram /system/bin/sh /system/etc/setup_wifi_nvram.sh
+    user root
+    oneshot
+    disabled
+
+# 开机模式检测
+service lc_boot_mode /system/bin/leadcore_boot_mode
+    class main
+    user root
+    group root
+    oneshot
+
+# 调试: storage bind 复试
+service stg-bind-dbg /system/bin/sh -c "mount none /mnt/shell/emulated/0 /storage/emulated/0 bind rec > /sdcard/stg2 2>&1; echo rc=\$? >> /sdcard/stg2; ls /storage/emulated/0 >> /sdcard/stg2 2>&1; cat /proc/mounts | grep emulated >> /sdcard/stg2 2>&1"
+    user root
+    oneshot
