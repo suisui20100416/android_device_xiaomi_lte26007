@@ -1,0 +1,222 @@
+# lte26007 device-specific SELinux rules (enforcing)
+
+# Mali GPU devfreq/control sysfs written by init.
+type sysfs_mali_lte, fs_type, sysfs_type;
+
+# /amt factory calibration partition (mounted with context=).
+type amt_data_file, file_type, data_file_type;
+
+# init: Mali sysfs writes; rfkill/proc bluetooth setup; chmod/chown on generic
+# sysfs nodes created by closed-source drivers; emsd TTYEMS symlink cleanup.
+allow init sysfs_mali_lte:file rw_file_perms;
+allow init sysfs_mali_lte:dir r_dir_perms;
+allow init sysfs_bluetooth_writable:file { getattr open read write setattr };
+allow init proc_bluetooth_writable:file rw_file_perms;
+allow init sysfs:file setattr;
+allow init sysfs:dir setattr;
+allow init device:lnk_file unlink;
+# devtmpfs internal nodes are managed by kdevtmpfs; ueventd creates the real /dev tree.
+dontaudit kernel device:dir write;
+# 3.10 ashmem shrinker (kswapd0) punches holes in app ashmem files during
+# memory reclaim; allow the underlying fd use and tmpfs write permission.
+allow kernel appdomain:fd use;
+allow kernel appdomain_tmpfs:file write;
+
+# Vendor HALs on closed-source Leadcore nodes.
+allow hal_bluetooth_default serial_device:chr_file rw_file_perms;
+allow hal_sensors_default sysfs:file rw_file_perms;
+allow hal_sensors_default sysfs:dir r_dir_perms;
+
+# Vendor legacy RIL: PTY and /data/etc/psqos.conf.
+allow rild devpts:chr_file rw_file_perms;
+allow rild system_data_file:file r_file_perms;
+allow rild system_data_file:file setattr;
+allow rild self:capability fsetid;
+
+# Zygote writes the atrace marker during boot (debugfs genfs label).
+allow zygote debugfs_trace_marker:file rw_file_perms;
+
+# Art JIT memfd (/jit-cache) is labeled appdomain_tmpfs; appdomain macro grants
+# read/write/map/execute but not open.
+allow appdomain appdomain_tmpfs:file open;
+
+# H49: legacy Leadcore device daemons started by init (no AOSP domains).
+# Collect permissions in permissive mode first, then tighten below.
+type lte_daemon, domain;
+type lte_daemon_exec, exec_type, file_type, system_file_type;
+init_daemon_domain(lte_daemon)
+
+# init boot-time fixes.
+allow init proc_mounts:lnk_file r_file_perms;
+allow init tmpfs:lnk_file { create read getattr setattr unlink };
+allow init proc_bluetooth_writable:dir r_dir_perms;
+
+# ueventd / zygote startup.
+allow ueventd self:capability sys_nice;
+allow zygote proc_mounts:lnk_file r_file_perms;
+
+# Old 3.10 kernels request_module("personality-N") on many process starts.
+dontaudit domain kernel:system module_request;
+
+# Bluetooth HAL accesses /proc/bluetooth and rfkill genfs labels.
+allow hal_bluetooth proc_bluetooth_writable:dir r_dir_perms;
+
+# Invensense sensors HAL writes /data/inv_cal_data.bin.
+allow hal_sensors_default system_data_file:file rw_file_perms;
+
+# Legacy camera HAL1 runs inside mediaserver and is reached via camera provider.
+allow hal_camera_default mediaserver:binder { call transfer };
+allow mediaserver hal_camera_default:binder { call transfer };
+allow hal_camera_default self:sem { read write unix_read unix_write associate };
+
+# Legacy graphics uses /dev/ion directly from system_server and apps.
+allow system_server ion_device:chr_file rw_file_perms;
+allow mediaserver ion_device:chr_file rw_file_perms;
+allow platform_app ion_device:chr_file rw_file_perms;
+allow priv_app ion_device:chr_file rw_file_perms;
+
+# SystemUI reads bluetooth app data dir attributes.
+allow platform_app bluetooth_data_file:dir getattr;
+
+# Leadcore reference RIL runs shell commands (ip route/interface setup).
+allow rild shell_exec:file rx_file_perms;
+allow rild toolbox_exec:file rx_file_perms;
+allow rild system_file:file rx_file_perms;
+
+# Legacy vendor HAL libraries open /dev/vndbinder and the old ION/fb stack.
+allow hal_camera_default vndbinder_device:chr_file rw_file_perms;
+allow hal_graphics_allocator_default vndbinder_device:chr_file rw_file_perms;
+allow hal_graphics_composer_default vndbinder_device:chr_file rw_file_perms;
+allow hal_graphics_allocator_default graphics_device:dir search;
+allow hal_graphics_allocator_default graphics_device:chr_file rw_file_perms;
+allow hal_graphics_allocator_default ion_device:chr_file rw_file_perms;
+allow hal_graphics_composer_default ion_device:chr_file rw_file_perms;
+
+# Closed-source libFaceProc.so has text relocations (execmod allowed by bionic).
+allow hal_camera_default vendor_file:file execmod;
+allow hal_camera_default graphics_device:dir search;
+allow hal_camera_default graphics_device:chr_file rw_file_perms;
+allow hal_camera_default ion_device:chr_file rw_file_perms;
+allow hal_camera_default self:sem create;
+
+# SurfaceFlinger's legacy EGL/gralloc opens /dev/ion read-write.
+allow surfaceflinger ion_device:chr_file rw_file_perms;
+
+# installd enumerates /proc/mounts.
+allow installd proc_mounts:lnk_file r_file_perms;
+
+# thermal daemon listens to kobject uevents.
+allow lte_daemon self:netlink_kobject_uevent_socket { create read write bind };
+
+# H49: extra runtime rules (init mounts /amt with context=; vold disk stats).
+allow init amt_data_file:dir mounton;
+allow init amt_data_file:filesystem { mount remount relabelto relabelfrom associate };
+# Files inside a context=-mounted fs carry amt_data_file label; associate with fs SID.
+allow amt_data_file self:filesystem associate;
+allow init shell_exec:file execute_no_trans;
+allow toolbox wifi_data_file:dir { search getattr open read write add_name };
+allow toolbox wifi_data_file:file { getattr open read write create setattr };
+allow toolbox amt_data_file:dir { search getattr open read };
+allow toolbox amt_data_file:file { getattr open read };
+allow toolbox init:fifo_file { getattr open read write };
+allow toolbox self:capability { chown fowner dac_override fsetid };
+# set-serial.sh (invoked by init) runs setprop via toolbox -> property_service.
+allow toolbox property_socket:sock_file write;
+allow toolbox init:unix_stream_socket connectto;
+allow toolbox serialno_prop:property_service set;
+allow vold proc_mounts:lnk_file r_file_perms;
+allow vold sysfs_disk_stat:file rw_file_perms;
+allow fsck proc_mounts:lnk_file r_file_perms;
+allow fsck block_device:blk_file rw_file_perms;
+allow fsck cache_file:dir { getattr search open read };
+allow apexd proc_mounts:lnk_file r_file_perms;
+allow recovery_persist proc_mounts:lnk_file r_file_perms;
+allow recovery_persist unlabeled:file r_file_perms;
+allow hal_sensors_default device:chr_file rw_file_perms;
+allow appdomain ion_device:chr_file rw_file_perms;
+allow surfaceflinger sysfs:file r_file_perms;
+allow lte_daemon self:netlink_kobject_uevent_socket { setopt getopt };
+allow lte_daemon block_device:blk_file r_file_perms;
+allow lte_daemon mqueue:dir { search getattr open read write add_name remove_name };
+allow lte_daemon mqueue:file { create getattr open read write setattr unlink };
+allow hal_camera_default shell_exec:file rx_file_perms;
+allow hal_camera_default toolbox_exec:file rx_file_perms;
+allow hal_camera_default system_file:file rx_file_perms;
+allow hal_camera_default sysfs_type:dir r_dir_perms;
+allow hal_camera_default sysfs_type:file r_file_perms;
+allow hal_wifi_supplicant_default device:chr_file rw_file_perms;
+
+# init/vendor_init sysfs, block and storage fixes from init rc files.
+allow init sysfs_type:file { getattr open read write setattr };
+allow init sysfs_type:dir { search getattr open read write setattr };
+allow init sysfs_type:lnk_file r_file_perms;
+allow init block_device:blk_file { getattr open read write setattr };
+
+allow vendor_init block_device:blk_file setattr;
+allow vendor_init unlabeled:dir search;
+allow vendor_init proc:file { getattr open read write };
+allow vendor_init proc_bluetooth_writable:file rw_file_perms;
+allow vendor_init proc_bluetooth_writable:dir r_dir_perms;
+allow vendor_init amt_data_file:dir r_dir_perms;
+allow vendor_init amt_data_file:file r_file_perms;
+allow vendor_init system_data_file:dir { search getattr open read write add_name create setattr };
+allow vendor_init wifi_data_file:dir { search getattr open read write add_name create setattr };
+allow vendor_init bluetooth_data_file:dir { search getattr open read write add_name create setattr };
+allow vendor_init dalvikcache_data_file:dir { search getattr open read setattr };
+
+# Remaining HAL runtime permissions discovered during H49 enforcing bring-up.
+allow hal_wifi_default wifi_data_file:dir { search getattr open read };
+allow hal_wifi_default wifi_data_file:file { getattr open read };
+allow hal_sensors_default proc:file r_file_perms;
+allow hal_sensors_default iio_device:chr_file rw_file_perms;
+allow hal_graphics_composer_default sysfs:file r_file_perms;
+allow audioserver sysfs:file rw_file_perms;
+allow hal_camera_default gpu_device:chr_file rw_file_perms;
+allow hal_gnss_default vndbinder_device:chr_file rw_file_perms;
+allow hal_gnss_default system_data_file:dir { search getattr open read };
+allow hal_gnss_default system_data_file:fifo_file { create getattr open read write setattr unlink };
+set_prop(rild, default_prop);
+# radio_config starts rild0/rild1 through ctl.start.
+allow lte_daemon ctl_start_prop:property_service set;
+
+# setup_wifi_nvram runs as shell in enforcing mode.
+allow shell amt_data_file:dir { search getattr open read };
+allow shell amt_data_file:file { getattr open read };
+allow shell wifi_data_file:dir { search getattr open read write add_name create };
+allow shell wifi_data_file:file { create getattr open read write setattr };
+allow shell self:capability { chown fowner dac_override };
+
+# Legacy Leadcore device daemons (thermal/emsd/radio_config/sensor helpers).
+allow lte_daemon dev_type:dir r_dir_perms;
+allow lte_daemon dev_type:chr_file rw_file_perms;
+allow lte_daemon sysfs_type:dir r_dir_perms;
+allow lte_daemon sysfs_type:file { getattr open read write };
+allow lte_daemon proc:dir r_dir_perms;
+allow lte_daemon proc:file r_file_perms;
+allow lte_daemon tmpfs:dir { search getattr open read write add_name remove_name };
+allow lte_daemon tmpfs:file { create getattr open read write setattr unlink };
+allow lte_daemon system_data_file:dir rw_dir_perms;
+allow lte_daemon system_data_file:file rw_file_perms;
+allow lte_daemon system_data_file:file setattr;
+# emsd NV recovery invokes toybox rm/mv/cp (running in lte_daemon) on
+# /data/leadcore/nvram and version.txt when restoring from /amt.
+allow lte_daemon system_data_file:file { create unlink rename };
+allow lte_daemon system_data_file:dir { create rmdir rename };
+allow lte_daemon amt_data_file:dir rw_dir_perms;
+allow lte_daemon amt_data_file:file rw_file_perms;
+allow lte_daemon device:dir { search getattr open read write add_name remove_name };
+allow lte_daemon device:lnk_file { create getattr open read unlink };
+allow lte_daemon devpts:chr_file rw_file_perms;
+# emsd creates /dev/TTYEMS* PTY mappings and chmod/chowns the pty slave.
+allow lte_daemon devpts:chr_file setattr;
+allow lte_daemon ptmx_device:chr_file setattr;
+allow lte_daemon device:lnk_file setattr;
+allow lte_daemon shell_exec:file rx_file_perms;
+allow lte_daemon toolbox_exec:file rx_file_perms;
+allow lte_daemon system_file:file rx_file_perms;
+allow lte_daemon property_socket:sock_file write;
+allow lte_daemon init:unix_stream_socket connectto;
+allow lte_daemon default_prop:property_service set;
+allow lte_daemon system_prop:property_service set;
+allow lte_daemon radio_prop:property_service set;
+allow lte_daemon self:capability { sys_module sys_admin sys_nice sys_resource net_admin dac_override chown fowner fsetid kill setuid setgid };

@@ -1,0 +1,46 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+     lte26007: BoardConfig 设置 TARGET_HAS_LEGACY_CAMERA_HAL1=true，
+     Lineage 构建会让 mediaserver 内嵌 CameraService（NO_CAMERA_SERVER），
+     调用者是 media uid (1013)。CameraServiceProxy 默认只接受 cameraserver uid
+     (1047)；若不允许 media uid，则 mediaserver 重启后 pingForUserUpdate 被拒，
+     mAllowedUsers 永远为空，相机无法连接（cannot connect from device user 0）。
+-->
+<resources>
+    <bool name="config_allowMediaUidForCameraServiceProxy">true</bool>
+
+    <!-- lte26007: 光感 (ltr55xals, 0~10240 lux) 自动亮度配置。
+         AOSP 默认 config_automatic_brightness_available=false 且自动亮度
+         映射数组为空，必须由设备 overlay 提供，否则 Settings 不显示自动亮度
+         开关且 DisplayPowerController 不会启用 AutomaticBrightnessController。 -->
+    <bool name="config_automatic_brightness_available">true</bool>
+    <integer-array name="config_autoBrightnessLevels">
+        <item>10</item>
+        <item>50</item>
+        <item>100</item>
+        <item>200</item>
+        <item>500</item>
+        <item>1000</item>
+        <item>2000</item>
+        <item>4000</item>
+        <item>8000</item>
+    </integer-array>
+    <!-- 长度必须为 config_autoBrightnessLevels + 1 (10 项)，10..255 非递减 -->
+    <integer-array name="config_autoBrightnessLcdBacklightValues">
+        <item>10</item>
+        <item>25</item>
+        <item>45</item>
+        <item>70</item>
+        <item>95</item>
+        <item>125</item>
+        <item>155</item>
+        <item>190</item>
+        <item>225</item>
+        <item>255</item>
+    </integer-array>
+
+    <!-- lte26007: AW2013 RGB 呼吸灯 (/sys/class/leds/{red,green,blue})。
+         NotificationManagerService 以该 bool 作为 mHasLight 与 Settings
+         通知灯选项的开关；默认 false 会导致通知灯永远不会被触发。 -->
+    <bool name="config_intrusiveNotificationLed">true</bool>
+</resources>

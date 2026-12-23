@@ -1,0 +1,26 @@
+# Android fstab file (Leadcore LC1860 / lte26007)
+#
+# 重要：本文件放在 boot ramdisk 根（/fstab.leadcoreinnopower），
+# first-stage init 从这里读取并挂载 system（Android 10 强制 SAR）。
+# cache/userdata 由第二阶段 mount_all 挂载。
+#
+#<src>                                                  <mnt_point>  <type>  <mnt_flags and options>                                            <fs_mgr_flags>
+/dev/block/platform/comip-mmc.1/by-name/system          /system      ext4    ro,barrier=1                                                       wait,first_stage_mount
+/dev/block/platform/comip-mmc.1/by-name/cache           /cache       ext4    noatime,nosuid,nodev,barrier=1,data=ordered                        wait,formattable,latemount
+# lte26007: 'check' removed from cache/userdata -- fs_mgr's e2fsck pass on
+# the 6 GB userdata partition takes many minutes on this hardware, during
+# which zygote-start fires, zygote finds no /data/dalvik-cache, crash-loops,
+# trips updatable_crashing and init reboots in a tight loop.
+# lte26007: userdata must NOT be marked encryptable.  When it carries
+# encryptable=footer, Q's fs_mgr enters the FDE probe path during the
+# late-fs mount_all: it reads the (absent/foreign) crypt footer, falls into
+# the "encrypted" branch and parks the whole action -- queue_fs_event()
+# never returns, the "nonencrypted" trigger never fires, class_start main
+# never runs, and the phone sits on the static Mi logo with no
+# surfaceflinger/bootanimation while adbd (core class, started from on boot)
+# comes up first and then dies.  The device never used FDE, so plain ext4.
+/dev/block/platform/comip-mmc.1/by-name/userdata        /data        ext4    noatime,nosuid,nodev,barrier=1,data=ordered,noauto_da_alloc        wait,formattable,latemount
+
+# 外置 SD 卡与 USB OTG（vold 管理）
+/devices/platform/comip-mmc.0/mmc_host/mmc1             auto         vfat    defaults                                                          voldmanaged=sdcard1:auto,noemulatedsd
+/devices/platform/comip-hcd/usb1                        /mnt/media_rw/usbotg vfat defaults                                                          voldmanaged=usbotg:auto,noemulatedsd

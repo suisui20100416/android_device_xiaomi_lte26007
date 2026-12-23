@@ -1,0 +1,35 @@
+# lte26007 system properties (LineageOS 17.1)
+
+# 慢设备：放宽 watchdog/超时（LC1860 四核 A7）
+ro.hw_timeout_multiplier=3
+
+# 1GB RAM 设备
+# 当前设备实测配置为 false（2026-12-12 设备端调整）；保持与设备一致。
+ro.config.low_ram=false
+
+# 硬件标识（first-stage 之后 init 会从 cmdline 读取 androidboot.hardware；
+# 此处保证系统属性一致）
+ro.hardware=leadcoreinnopower
+
+# adbd / USB（2026-12-01 定稿）：
+# 3.10 vendor f_fs 不支持 AIO（io_submit 返回 EINVAL），adbd 的读线程会
+# 立刻失败→关闭 ffs transport→closed_callback→android_disable→u2d 反复
+# 重枚举（adb 窗口 <1s）。adbd 又可能被 init.usb.rc 在 init.target.rc 的
+# on boot 之前启动，故必须在 build.prop 阶段（属性服务加载早于所有 rc）
+# 就提供这两个属性，不能只靠 rc 里的 setprop。
+sys.usb.ffs.aio_compat=true
+ro.adb.nonblocking_ffs=false
+
+# lte26007: 老 Mali r4p1 EGL 不能跨 zygote fork 预加载
+ro.zygote.disable_gl_preload=true
+
+# lte26007: 蓝牙工厂 MAC（amt 地址转冒号格式，见 rootdir/etc/bdaddr.txt）
+ro.bt.bdaddr_path=/system/etc/bluetooth/bdaddr.txt
+
+# lte26007: legacy camera HAL does not provide a usable NativeHandle video
+# buffer to the software AVC encoder; force real YUV callback buffers.
+ro.media.recorder.force_yuv=true
+
+# 系统级冻结（启动后 SoundPool 解码 UI 音效约 23s 挂死）；禁用 Codec2
+# 回退到 OMX 软件解码器（OMX.google.vorbis.decoder 等），音效与启动稳定。
+debug.stagefright.ccodec=0

@@ -1,0 +1,10 @@
+[
+ {
+   "repository": "android_kernel_xiaomi_lte26007",
+   "target_path": "kernel/xiaomi/lte26007"
+ },
+ {
+   "repository": "android_vendor_xiaomi_lte26007",
+   "target_path": "vendor/xiaomi/lte26007"
+ }
+]

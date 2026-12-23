@@ -1,0 +1,51 @@
+# init.target.rc - lte26007 兜底配置
+# 由 init.leadcoreinnopower.rc 显式 import（/vendor/etc/init/hw/init.target.rc）
+
+# lte26007: mount userdata/cache as early as possible (before ueventd coldboot
+# finishes and before fs_mgr's mount_all).  The block devices are created by
+# hand (userdata=mmcblk0p20 179:20, cache=mmcblk0p18 179:18) because the
+# by-name symlinks may not exist yet.  Rationale: zygote-start fires before the
+# slow late-fs mount_all completes, and without /data zygote aborts on
+# "Error creating cache dir /data/dalvik-cache/arm", crash-loops, trips
+# updatable_crashing and init reboots -- forever.
+on fs
+    mkdir /dev/usb-ffs 0770 shell shell
+    mkdir /dev/usb-ffs/adb 0770 shell shell
+    mount functionfs adb /dev/usb-ffs/adb uid=2000,gid=2000
+
+# lte26007: mount cache/userdata ourselves BEFORE fs_mgr's mount_all runs.
+# - The mount_all pass executes e2fsck ("check") on the 6 GB userdata
+#   partition, which takes many minutes; meanwhile zygote-start fires,
+#   zygote finds no /data/dalvik-cache, crash-loops, trips
+#   updatable_crashing and init reboots -- forever.
+# - The by-name symlinks may not exist yet at late-fs (second-stage ueventd
+#   coldboot is asynchronous), so create the block nodes by major:minor and
+#   mount those directly.  userdata = mmcblk0p20 (179:20), cache = p18.
+# fs_mgr then sees EBUSY and skips the slow check; ro.crypto.state is still
+# reported (no encryptable entries => NOT_ENCRYPTABLE).
+on late-fs
+    mount_all /vendor/etc/fstab.leadcoreinnopower --late
+
+
+on post-fs-data
+    exec -- /system/bin/sh /system/bin/set-serial.sh
+
+on boot
+    setprop persist.adb.nonblocking_ffs false
+    setprop sys.usb.ffs.aio_compat true
+    # lte26007 USB：v16 时代的可用配置（adbd 可操作，已知 u2d 会循环）
+    start adbd
+    wait_for_prop sys.usb.ffs.ready 1
+    setprop sys.usb.config adb
+    # ★ 必须同步 sys.usb.state：UsbHandlerLegacy 构造时读
+    #   mCurrentFunctionsApplied = (sys.usb.config == sys.usb.state)。
+    #   缺这一行时 state 为空 != "adb" → applied=false → system_server
+    #   启动时强制 setEnabledFunctions 重配 USB（2717:ff08 → 18d1:4ee7，
+    #   u2d 重枚举）→ adbd 的 ffs 会话失效、主机不重发 SET_CONFIGURATION
+    #   → adb 永久 offline（主机 dmesg 中 USB 设备其实一直在线）。
+    setprop sys.usb.state adb
+    # lte26007 2026-12-18: debug-lowpower.sh 已移除。其写 enable_charger=0
+    # 实际是禁用 BQ24158 充电并置 charger_flag=1（状态变 NOT_CHARGING），
+    # 导致 BatteryService 在 level=0 时 shutdown,battery。驱动默认已启用充电。
+    # 日志持久化（init service，见上方 service 定义）
+

@@ -1,0 +1,21 @@
+# recovery.fstab (Lineage recovery / AOSP 10)
+# 联芯分区布局：kernel + ramdisk 分离，无统一 boot 分区。
+# p10=kernel, p12=启动 ramdisk, p14=recovery ramdisk, p15=recovery kernel
+
+#<src>                                                  <mnt_point>  <type>  <mnt_flags and options>                    <fs_mgr_flags>
+/dev/block/platform/comip-mmc.1/by-name/system          /system      ext4    ro,barrier=1                               wait,recoveryonly
+/dev/block/platform/comip-mmc.1/by-name/cache           /cache       ext4    noatime,nosuid,nodev,barrier=1             wait,check,formattable
+/dev/block/platform/comip-mmc.1/by-name/userdata        /data        ext4    noatime,nosuid,nodev,barrier=1,noauto_da_alloc  wait,check,formattable,encryptable=footer
+/dev/block/platform/comip-mmc.1/by-name/kernel          /kernel      emmc    defaults                                   defaults
+/dev/block/platform/comip-mmc.1/by-name/ramdisk         /boot        emmc    defaults                                   defaults
+/dev/block/platform/comip-mmc.1/by-name/ramdisk_recovery /recovery   emmc    defaults                                   defaults
+/dev/block/platform/comip-mmc.1/by-name/ramdisk_amt1    /ramdisk_amt1 emmc   defaults                                   defaults
+/dev/block/platform/comip-mmc.1/by-name/ramdisk_amt3    /ramdisk_amt3 emmc   defaults                                   defaults
+/dev/block/platform/comip-mmc.1/by-name/kernel_recovery /kernel_recovery emmc defaults                                  defaults
+/dev/block/platform/comip-mmc.1/by-name/misc            /misc        emmc    defaults                                   defaults
+/dev/block/platform/comip-mmc.1/by-name/modemarm        /modemarm    emmc    defaults                                   defaults
+/dev/block/platform/comip-mmc.1/by-name/modemdsp        /modemdsp    emmc    defaults                                   defaults
+/dev/block/mmcblk0boot0                                 /uboot       emmc    defaults                                   defaults
+
+/dev/block/mmcblk1p1        /external_sd   vfat    defaults    defaults
+/dev/null                   /sdcard        datamedia   defaults  defaults

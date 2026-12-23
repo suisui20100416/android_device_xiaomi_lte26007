@@ -1,0 +1,2 @@
+# Additional seccomp allowlist for the legacy Hantro OMX plugin.
+pselect6: 1

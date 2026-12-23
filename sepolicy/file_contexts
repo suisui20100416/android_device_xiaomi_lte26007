@@ -1,0 +1,25 @@
+# lte26007: /amt 挂载点目录预建于 system.img 根（Q SAR 根只读，init 无法 mkdir）
+/amt(/.*)?    u:object_r:amt_data_file:s0
+
+# lte26007: Leadcore multimedia VPU/JPEG codec nodes (camera HAL / mediacodec)
+/dev/hx170dec      u:object_r:video_device:s0
+/dev/hx280enc      u:object_r:video_device:s0
+/dev/hx280enc_h1   u:object_r:video_device:s0
+/dev/on2psm        u:object_r:video_device:s0
+/dev/on2map        u:object_r:video_device:s0
+
+# lte26007: closed-source Mali / galcore GPU device nodes
+/dev/mali0        u:object_r:gpu_device:s0
+/dev/galcore      u:object_r:gpu_device:s0
+/dev/galcore_smmu u:object_r:gpu_device:s0
+
+# lte26007: legacy Leadcore device daemons share a dedicated domain
+/system/bin/akmd09911          u:object_r:lte_daemon_exec:s0
+/system/bin/AcdApiDaemon        u:object_r:lte_daemon_exec:s0
+/system/bin/memsicd             u:object_r:lte_daemon_exec:s0
+/system/bin/invn_cal_accel      u:object_r:lte_daemon_exec:s0
+/system/bin/invn_cal_gyro       u:object_r:lte_daemon_exec:s0
+/system/bin/thermal             u:object_r:lte_daemon_exec:s0
+/system/bin/emsd                u:object_r:lte_daemon_exec:s0
+/system/bin/radio_config        u:object_r:lte_daemon_exec:s0
+/system/bin/leadcore_boot_mode  u:object_r:lte_daemon_exec:s0

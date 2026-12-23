@@ -1,0 +1,25 @@
+# lte26007: AW2013 RGB LED / backlight / torch LED sysfs (canonical device paths)
+genfscon sysfs /devices/platform/comip-i2c.4/i2c-4/4-0045/leds u:object_r:sysfs_leds:s0
+genfscon sysfs /devices/platform/comip-backlight/leds u:object_r:sysfs_leds:s0
+genfscon sysfs /devices/platform/comip-camera/leds u:object_r:sysfs_leds:s0
+
+# lte26007: health HAL battery power_supply sysfs
+genfscon sysfs /devices/platform/monitor_battery/power_supply u:object_r:sysfs_batteryinfo:s0
+
+# lte26007: storaged mmc stat sysfs
+genfscon sysfs /devices/platform/comip-mmc.1/mmc_host u:object_r:sysfs_disk_stat:s0
+
+# lte26007: Mali devfreq/control sysfs
+genfscon sysfs /devices/platform/mali.0 u:object_r:sysfs_mali_lte:s0
+
+# lte26007: bluetooth sleep /proc controls
+genfscon proc /bluetooth u:object_r:proc_bluetooth_writable:s0
+
+# lte26007: bcmdhd firmware/nvram params (hal_wifi writes these)
+genfscon sysfs /module/bcmdhd/parameters u:object_r:sysfs_wlan_fwpath:s0
+
+# lte26007: BCM4343 rfkill state (hal_bluetooth toggles this)
+genfscon sysfs /devices/platform/brcm-bluetooth.0/rfkill u:object_r:sysfs_bluetooth_writable:s0
+
+# lte26007: modem network interface sysfs (netd writes lmi40 mtu)
+genfscon sysfs /devices/platform/comip-modem/net u:object_r:sysfs_net:s0
