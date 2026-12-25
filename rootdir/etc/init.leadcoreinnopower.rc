@@ -260,6 +260,10 @@ on boot
     # 标准写法（同 bootable/recovery/etc/init.rc）：gadget disable 后用 ro.serialno
     # （post-fs-data 已由 set-serial.sh 从 /amt 设置）写 iSerial，随后 enable 1 即正确枚举
     write /sys/class/android_usb/android0/iSerial ${ro.serialno}
+    # 与官方 ROM 一致：USB 描述符厂商/型号字符串；不写会保留内核默认 "Android"，
+    # 主机（GVFS/Windows）的 MTP 设备名显示为 Android 而非 Xiaomi / HM 2A
+    write /sys/class/android_usb/android0/iManufacturer ${ro.product.manufacturer}
+    write /sys/class/android_usb/android0/iProduct ${ro.product.model}
     write /sys/class/android_usb/android0/idVendor 2717
     write /sys/class/android_usb/android0/idProduct ff08
     write /sys/class/android_usb/android0/f_ffs/aliases adb

@@ -49,3 +49,43 @@ on boot
     # 导致 BatteryService 在 level=0 时 shutdown,battery。驱动默认已启用充电。
     # 日志持久化（init service，见上方 service 定义）
 
+# lte26007: legacy android_usb gadget（sys.usb.configfs=0）的 MTP/PTP 配置。
+# Android 10 的 system/core init.usb.rc 只保留了 adb/accessory/audio 的
+# legacy 分支，没有 mtp/ptp 的属性触发规则；UsbHandlerLegacy 切到
+# mtp,adb 时 sys.usb.state 不会更新，waitForState 超时后回退 adb/充电，
+# 表现为设置里选“文件传输”立即弹回。这里按 init.usb.rc 的风格补齐
+# 标准 Android MTP/PTP VID/PID（18d1:4ee1/4ee2/4ee5/4ee6）。
+on property:sys.usb.config=mtp && property:sys.usb.configfs=0
+    write /sys/class/android_usb/android0/enable 0
+    write /sys/class/android_usb/android0/idVendor 18d1
+    write /sys/class/android_usb/android0/idProduct 4ee1
+    write /sys/class/android_usb/android0/functions ${sys.usb.config}
+    write /sys/class/android_usb/android0/enable 1
+    setprop sys.usb.state ${sys.usb.config}
+
+on property:sys.usb.config=mtp,adb && property:sys.usb.configfs=0
+    write /sys/class/android_usb/android0/enable 0
+    write /sys/class/android_usb/android0/idVendor 18d1
+    write /sys/class/android_usb/android0/idProduct 4ee2
+    write /sys/class/android_usb/android0/functions ${sys.usb.config}
+    write /sys/class/android_usb/android0/enable 1
+    start adbd
+    setprop sys.usb.state ${sys.usb.config}
+
+on property:sys.usb.config=ptp && property:sys.usb.configfs=0
+    write /sys/class/android_usb/android0/enable 0
+    write /sys/class/android_usb/android0/idVendor 18d1
+    write /sys/class/android_usb/android0/idProduct 4ee5
+    write /sys/class/android_usb/android0/functions ${sys.usb.config}
+    write /sys/class/android_usb/android0/enable 1
+    setprop sys.usb.state ${sys.usb.config}
+
+on property:sys.usb.config=ptp,adb && property:sys.usb.configfs=0
+    write /sys/class/android_usb/android0/enable 0
+    write /sys/class/android_usb/android0/idVendor 18d1
+    write /sys/class/android_usb/android0/idProduct 4ee6
+    write /sys/class/android_usb/android0/functions ${sys.usb.config}
+    write /sys/class/android_usb/android0/enable 1
+    start adbd
+    setprop sys.usb.state ${sys.usb.config}
+
